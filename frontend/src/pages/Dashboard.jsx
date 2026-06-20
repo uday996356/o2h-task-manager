@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import useTasks from '../hooks/useTasks';
 import { useToastContext } from '../context/ToastContext';
@@ -24,12 +24,12 @@ const Dashboard = () => {
 
   // Show success toast when navigated back from AddTask
   const locationState = location.state;
-  useState(() => {
+  useEffect(() => {
     if (locationState?.success) {
       addToast(locationState.success, 'success');
       window.history.replaceState({}, '');
     }
-  });
+  }, [locationState, addToast]);
 
   const handleStatusChange = useCallback(async (id, data) => {
     try {

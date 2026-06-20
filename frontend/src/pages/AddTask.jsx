@@ -1,43 +1,64 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createTask } from '../services/taskService';
+import useTasks from '../hooks/useTasks';
+import { useToastContext } from '../context/ToastContext';
 
+const ALLOWED_STATUSES = ['Pending', 'In Progress', 'Completed'];
 const INITIAL = { title: '', description: '', status: 'Pending' };
 
-const AddTask = () => {
-  const navigate = useNavigate();
-  const [form, setForm]         = useState(INITIAL);
-  const [errors, setErrors]     = useState({});
-  const [submitting, setSubmitting] = useState(false);
-  const [apiError, setApiError] = useState('');
+const validate = (form) => {
+  const e = {};
+  if (!form.title.trim())
+    e.title = 'Title is required.';
+  else if (form.title.trim().length < 3)
+    e.title = 'Title must be at least 3 characters.';
 
-  const validate = () => {
-    const e = {};
-    if (!form.title.trim())               e.title = 'Title is required.';
-    else if (form.title.trim().length < 3) e.title = 'Title must be at least 3 characters.';
-    if (!form.description.trim())                  e.description = 'Description is required.';
-    else if (form.description.trim().length < 5)   e.description = 'Description must be at least 5 characters.';
-    return e;
-  };
+  if (!form.description.trim())
+    e.description = 'Description is required.';
+  else if (form.description.trim().length < 5)
+    e.description = 'Description must be at least 5 characters.';
+
+  return e;
+};
+
+const AddTask = () => {
+  const navigate  = useNavigate();
+  const addToast  = useToastContext();
+  const { addTask } = useTasks();
+
+  const [form, setForm]           = useState(INITIAL);
+  const [errors, setErrors]       = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [apiError, setApiError]   = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: '' }));
+    const updated = { ...form, [name]: value };
+    setForm(updated);
+
+    // Clear the error for this field only when it becomes valid
+    const fieldErrors = validate(updated);
+    setErrors((prev) => ({ ...prev, [name]: fieldErrors[name] || '' }));
     setApiError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    const errs = validate(form);
+    if (Object.keys(errs).filter((k) => errs[k]).length) {
+      setErrors(errs);
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await createTask(form);
+      await addTask(form);
       navigate('/', { state: { success: 'Task created successfully!' } });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to create task. Please try again.';
+      const msg =
+        err.response?.data?.errors?.join(', ') ||
+        err.response?.data?.message ||
+        'Failed to create task. Please try again.';
       setApiError(msg);
     } finally {
       setSubmitting(false);
@@ -60,12 +81,13 @@ const AddTask = () => {
             <div className="card-body p-4">
 
               {apiError && (
-                <div className="alert alert-danger d-flex align-items-center gap-2 py-2">
+                <div className="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
                   <i className="bi bi-exclamation-triangle-fill"></i> {apiError}
                 </div>
               )}
 
               <form onSubmit={handleSubmit} noValidate>
+
                 {/* Title */}
                 <div className="mb-3">
                   <label className="form-label fw-semibold">
@@ -114,9 +136,7 @@ const AddTask = () => {
                     value={form.status}
                     onChange={handleChange}
                   >
-                    <option>Pending</option>
-                    <option>In Progress</option>
-                    <option>Completed</option>
+                    {ALLOWED_STATUSES.map((s) => <option key={s}>{s}</option>)}
                   </select>
                 </div>
 
@@ -135,8 +155,8 @@ const AddTask = () => {
                     Cancel
                   </Link>
                 </div>
-              </form>
 
+              </form>
             </div>
           </div>
         </div>
